@@ -445,3 +445,56 @@ setInterval(greysAutonomousThink,4000);
 </script>
 
 </body></html>
+
+<script>
+/* Greys autonomous locomotion layer v3 — independent roaming, cancellable by player input. */
+(()=>{
+ if(window.__greysRoamV3)return; window.__greysRoamV3=true;
+ let enabled=true, running=false, nextAt=0, lastPlayerAt=0, roamJob=0;
+ const waitMs=ms=>new Promise(r=>setTimeout(r,ms));
+ const rand=(a,b)=>a+Math.random()*(b-a);
+ const busy=()=>!!act||!!(path&&path.length)||!!sleeping||!!eating||!!task||!!lip;
+ const start=$('start'), oldStart=start.onclick;
+ start.onclick=()=>{oldStart&&oldStart();enabled=true;nextAt=performance.now()+1800;};
+ // Any player-issued action or tap takes priority and temporarily suspends autonomy.
+ const oldReset=reset;
+ reset=function(){lastPlayerAt=performance.now();roamJob++;return oldReset();};
+ async function roam(){
+   if(!enabled||running||!mc||document.hidden||$('go').isConnected||busy())return;
+   if(performance.now()<nextAt||performance.now()-lastPlayerAt<6500)return;
+   running=true; const token=++roamJob;
+   try{
+     // Pick a destination different from the current spot; stay within the existing walkable room bounds.
+     const x= Math.max(-9.6,Math.min(9.6,who.position.x+rand(-5.5,5.5)));
+     const z= Math.max(.25,Math.min(1.75,who.position.z+rand(-.85,.85)));
+     const j=oldReset();
+     const travel=walk(x,z);
+     // Poll cancellation too: reset() clears path, so the AI never traps itself waiting for arrival.
+     while(token===roamJob && j===job && path.length && !document.hidden) await waitMs(120);
+     if(token!==roamJob||j!==job)return;
+     await waitMs(rand(1800,4200));
+   }catch(e){}
+   finally{if(token===roamJob){running=false;nextAt=performance.now()+rand(1800,4200);}}
+ }
+ // Smoothly vary head attention and small posture shifts when standing still.
+ const oldAnim=anim;
+ anim=function(dt,t){
+   oldAnim(dt,t);
+   if(!enabled||!mc||busy()||!B.Head)return;
+   const now=performance.now();
+   const gaze=Math.sin(t*.47)*.16 + Math.sin(t*.19)*.07;
+   pose('Head',rq(AY,gaze).multiply(rq(AZ,Math.sin(t*.31)*.035)));
+   pose('Spine01',rq(AX,Math.sin(t*.72)*.012).multiply(rq(AZ,Math.sin(t*.39)*.018)));
+   if(now>nextAt+700 && Math.random()<dt*.12){
+     const side=Math.random()<.5?'L':'R';
+     if(B[side+'_Upperarm']){
+       pose(side+'_Upperarm',rq(AX,-.12).multiply(rq(AZ,side==='L'?.1:-.1)));
+       pose(side+'_Forearm',rq(AX,-.18));
+     }
+   }
+ };
+ setInterval(()=>{roam();},700);
+ window.greysAutonomyV3={get enabled(){return enabled;},set enabled(v){enabled=!!v;},get roaming(){return running;}};
+})();
+
+</script>
