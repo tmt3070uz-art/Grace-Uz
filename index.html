@@ -144,7 +144,7 @@ const toilet=()=>private_(wc,3,500,'Tayyor, qo‘llarimni ham yuvdim.'),shower=(
 const bath=()=>{};
 function game(){ctx(['✊ Tosh','✌️ Qaychi','✋ Qog‘oz'].map((t,i,a)=>[t,()=>{const m=Math.random()*3|0,r=(m-i+3)%3;stat['🎮']=Math.min(100,stat['🎮']+25);mood=r==1?'xursand':r?'xafa':'hayron';say('Men '+a[m].slice(2)+'! '+(r==0?'Durang.':r==1?'Siz yutdingiz!':'Men yutdim!'),true)}]))}
 async function sleep(){const j=reset();await walk(9,.4);if(j!==job)return;sleeping=true;who.position.set(9,.72,-.35);who.rotation.x=-Math.PI/2;0}
-const room={oshxona:['🍎 Oshxona',async()=>{const j=reset();await walk(-9.1,-.9);if(j===job){door.userData.o=1;kitchen()}}],hammom:['🚿 Hammom',async()=>{const j=reset();await walk(-3,.2);if(j===job)bath()}],oyin:['🎮 O‘yin',async()=>{const j=reset();await walk(3,-.5);if(j===job)game()}],yotoq:['🛏 Yotoq',async()=>{const j=reset();await walk(7.8,.2);if(j===job)0}]};
+const room={oshxona:['🍎 Oshxona',async()=>{const j=reset();await walk(-9.1,-.9);if(j===job){kitchen()}}],hammom:['🚿 Hammom',async()=>{const j=reset();await walk(-3,.2);if(j===job)bath()}],oyin:['🎮 O‘yin',async()=>{const j=reset();await walk(3,-.5);if(j===job)game()}],yotoq:['🛏 Yotoq',async()=>{const j=reset();await walk(7.8,.2);if(j===job)0}]};
 
 const zoom=document.createElement('button');zoom.textContent='🔍';zoom.onclick=()=>close=!close;$('nav').append(zoom);
 const cfg=document.createElement('button');cfg.textContent='⚙️';cfg.onclick=()=>panel();
@@ -216,7 +216,7 @@ for(const s of['L','R']){morph('Eye_Blink_'+s,shut);morph('Mouth_Smile_'+s,mood=
 
 door.rotation.y+=(-1.9*door.userData.o-door.rotation.y)*dt*5;for(const s of[wc,sh]){const d=s.d;d.scale.x+=((d.userData.o?1:.06)-d.scale.x)*dt*6;d.position.x=-.67+.67*d.scale.x}
 if(drops.visible){const a=drops.geometry.attributes.position;for(let i=0;i<a.count;i++){let y=a.getY(i)-dt*3;a.setY(i,y<0?2:y)}a.needsUpdate=true}
-hemi.intensity+=((sleeping?.03:.12)-hemi.intensity)*dt*2;R.toneMappingExposure+=((sleeping?.35:.7)-R.toneMappingExposure)*dt*2;anim(dt,t);if(item&&B.R_Hand){B.R_Hand.getWorldPosition(item.position);item.position.y+=.06;item.position.z+=.04}sun.position.set(p.x+2,5,4);sun.target.position.set(p.x,0,0);
+hemi.intensity+=((sleeping?.03:.12)-hemi.intensity)*dt*2;R.toneMappingExposure+=((sleeping?.35:.7)-R.toneMappingExposure)*dt*2;anim(dt,t);if(item&&B.R_Hand)grip(item,"R");sun.position.set(p.x+2,5,4);sun.target.position.set(p.x,0,0);
 const far=C.aspect<1?4.6:3.6,zc=p.z*.4;const cp=close&&!sleeping?V(p.x,1.6,p.z+1.1):V(p.x,2.1,zc+far),cl=close&&!sleeping?V(p.x,1.55,p.z):V(p.x,sleeping?.6:.9,sleeping?-1.2:zc);
 cam.lerp(cp,dt*3);look.lerp(cl,dt*3);C.position.copy(cam);C.lookAt(look);R.render(S,C)}
 setInterval(()=>{for(const k in stat)stat[k]=Math.max(0,stat[k]-1);$('top').replaceChildren(...Object.entries(stat).map(([k,v])=>{const s=document.createElement('span'),m=document.createElement('meter');s.className='s';m.max=100;m.low=30;m.value=v;s.append(k,m);return s}))},4000);
@@ -227,14 +227,14 @@ const MXT={};for(const k in MX){const c=MX[k];MXT[k]={...c,q:new Int16Array(Uint
 const LOOP=['walk','jog','idle','sleep','sittalk','sitrub'];let mxb,WS,mxs={n:''},run=false,fy=null,held=null,task=null,food=null;
 const mi=mcInit;mcInit=function(){mi();WS=mc.speed;const W=n=>B[n].getWorldPosition(V()),al=[],NEXT={7:'L_Forearm',8:'L_Hand',11:'R_Forearm',12:'R_Hand',14:'L_Calf',15:'L_Foot',17:'R_Calf',18:'R_Foot'};for(const i in NEXT)al[i]=Q().setFromUnitVectors(W(NEXT[i]).sub(W(MAP[i])).normalize(),V(...MXDIR[i]));al[9]=al[8];al[13]=al[12];al[16]=al[15];al[19]=al[18];mxb=MAP.map((n,i)=>(al[i]?al[i].clone():Q()).multiply(B[n].getWorldQuaternion(Q())))};
 mocap=function(dt){const n=act?act.n:path.length?(run?'jog':'walk'):'idle',wk=n==='walk',c=wk?MC.walk:MXT[n]||MXT.idle;if(n!==mxs.n)mxs={n,t:0};mxs.t+=dt;let i=Math.floor(mxs.t*24);i=LOOP.includes(n)?i%c.n:Math.min(i,c.n-1);
-MAP.forEach((m,j)=>{const b=B[m],q=Q().fromArray(c.q,(i*20+j)*4).normalize().multiply((wk?mc.base:mxb)[j]);if(j>6&&j<14&&j!==10)q.premultiply(Q().setFromAxisAngle(AZ,(j<10?1:-1)*(wk?.17:.09)));if(wk&&j>13&&j!==16&&j!==19)q.premultiply(Q().setFromAxisAngle(AZ,j<17?.045:-.045));q.premultiply(who.quaternion);mc.cur[j].slerp(b.parent.getWorldQuaternion(Q()).invert().multiply(q),Math.min(1,dt*10));b.quaternion.copy(mc.cur[j])});
+MAP.forEach((m,j)=>{const b=B[m],q=Q().fromArray(c.q,(i*20+j)*4).normalize().multiply((wk?mc.base:mxb)[j]);if(j>6&&j<14&&j!==10)q.premultiply(Q().setFromAxisAngle(AZ,(j<10?1:-1)*(wk?.17:.09)));if(wk&&j>13&&j!==16&&j!==19)q.premultiply(Q().setFromAxisAngle(AZ,j<17?.045:-.045));q.premultiply(who.quaternion);mc.cur[j].slerp(b.parent.getWorldQuaternion(Q()).invert().multiply(q),Math.min(1,dt*(act&&act.blend||10)));b.quaternion.copy(mc.cur[j])});
 const o=V(0,0,0),p=c.p,k=mc.leg/1000;if(wk)o.y=c.y[i]*mc.leg;else if(act&&act.hip)o.y=act.hip-mc.hip+(p[i*3+1]-p[(act.last?c.n-1:0)*3+1])*k;else if(n==='jog'||n==='idle')o.y=p[i*3+1]*k;else o.set(p[i*3],p[i*3+1],p[i*3+2]).multiplyScalar(k);
-who.children[0].position.lerp(o,Math.min(1,dt*10));who.position.y=0};
+who.children[0].position.lerp(o,Math.min(1,dt*(act&&act.blend||10)));who.position.y=0};
 //core-end
 const rs=reset;reset=function(){if(act&&(act.n==='sleep'||act.n==='lie')){who.position.set(9,0,.5);who.rotation.y=0}fy=null;run=false;task=null;if(held){S.remove(held);held=null}if(food){food.forEach(o=>S.remove(o));food=null}return rs()};
 const an=anim;anim=function(dt,t){mc.speed=run?2.4:WS;an(dt,t);if(fy!==null&&!path.length)who.rotation.y=fy;
 if(act&&act.n==='sleep'){R.toneMappingExposure=.35;for(const o of morphs)for(const s of['L','R']){const k=o.morphTargetDictionary['Eye_Blink_'+s];if(k!==undefined)o.morphTargetInfluences[k]=1}}
-if(task){task.t+=dt;task.f(task.t)}if(held){B[MXT.drink.hand+'_Hand'].getWorldPosition(held.position);held.position.y+=.03}};
+if(task){task.t+=dt;task.f(task.t)}if(held)grip(held,MXT.drink.hand)};
 const clip=(n,x={})=>{reset();act={n,t:0,dur:MXT[n].n/24,...x}};
 const go_=async pts=>{const j=reset();for(const[x,z]of pts){await walk(x,z);if(j!==job)return false}return true};
 chair(-7.3,-.95,'#d9774b');rb(.9,.06,.6,'#9c6b43',-7.3,.74,-.35);for(const a of[-.38,.38])for(const b of[-.23,.23])rb(.06,.72,.06,'#6b4a30',-7.3+a,.36,-.35+b,.02);
@@ -242,11 +242,11 @@ const SEATS={oshxona:[-7.3,-.9],hammom:[-3,-1.1],oyin:[1.6,-.8],yotoq:[9,-.2]};
 const sit=async n=>{const r=near(),[x,z]=SEATS[r];if(await go_(r==='oshxona'?[[x-.75,.9],[x-.75,z],[x,z]]:[[x,z]]))act={n,t:0,dur:1e9,hip:.6}};
 const bed=async n=>{if(await go_([[9,.5]])){act={n,t:0,dur:1e9,hip:.74,last:n==='lie'};who.position.set(9,0,-1.05);fy=Math.PI-MXT[n].h}};
 eat=async function(drink){if(!await go_([[-9.9,-1.2]]))return;const j=job,H=drink?MXT.drink.hand:'R';fy=Math.PI;
-task={t:0,f:t=>{const from=B[H+'_Hand'].getWorldPosition(V());if(t<1.1){door.userData.o=t>.55?1:0;reach(H,from.lerp(door.localToWorld(V(1,1.15,.12)),Math.min(1,t*2)))}else if(t<2.3){reach(H,from.lerp(V(-10.1,1.2,-1.85),Math.sin(Math.PI*(t-1.1)/1.2)));if(t>1.7&&!held&&!item){if(drink)held=glass();else item=ball(.045,'#d62828',0,0,0)}}else door.userData.o=0}};
+task={t:0,f:t=>{const from=B[H+'_Hand'].getWorldPosition(V());if(t<1.1){door.userData.o=t>.55?1:0;reach(H,from.lerp(door.localToWorld(V(1,1.15,.12)),Math.min(1,t*2)))}else if(t<2.3){reach(H,from.lerp(V(-10.1,1.2,-1.85),Math.sin(Math.PI*(t-1.1)/1.2)));if(t>1.7&&!held&&!item){if(drink)held=glass();else {item=food_(want);S.add(item)}}}else door.userData.o=0}};
 await wait(2.9);if(j!==job)return;task=null;fy=null;
 for(const[x,z]of drink?[[-9.2,.3]]:[[-8.05,.9],[-8.05,-.9],[-7.3,-.9]]){await walk(x,z);if(j!==job)return}
 const sec=drink?MXT.drink.n/24:10;
-if(drink)act={n:'drink',t:0,dur:sec};else{food=[ball(.15,'#fff',-7.3,.78,-.42,S,.015),ball(.07,'#d62828',-7.3,.84,-.42)];act={n:'sittalk',t:0,dur:1e9,hip:.6};
+if(drink)act={n:'drink',t:0,dur:sec};else{food=[ball(.15,'#fff',-7.3,.78,-.42,S,.015),plate()];act={n:'sittalk',t:0,dur:1e9,hip:.6};
 task={t:0,f:t=>{const k=(1-Math.cos(t*2.4))/2;reach('R',V(-7.42,.86,-.45).lerp(B.Head.getWorldPosition(V()).add(V(-.03,-.06,.15)),k));reach('L',V(-7.12,.82,-.5));pose('JawRoot',rq(AX,k>.7?Math.abs(Math.sin(t*9))*.1:0));food[1].scale.setScalar(Math.max(.2,1-t/10))}}}
 await wait(sec);if(j!==job)return;stat[drink?'💧':'🍎']=100;reset();say(drink?'Chanqog‘im bosildi, rahmat!':'Juda mazali edi!')};
 const jog=async()=>{const c=X[near()],j=reset();for(const x of[c+2,c-2,c]){run=true;await walk(x,1);if(j!==job)return}run=false};
@@ -259,4 +259,43 @@ const h=P('Head',.1),r=Math.abs(P('Head',.24)[1]-h[1]),at_=(p,k)=>Math.hypot(dn[
 const fast=performance.now()-dn[2]<220&&Math.hypot(e.clientX-dn[0],e.clientY-dn[1])>60,sitting=act&&act.n.startsWith('sit');
 const react=(a,x)=>{acts[a]?acts[a]():clip(a);mood=a==='xursand'?a:'xafa';say(x)};
 if(fast)react(sitting?'pulled':'jahl','Voy! Urmang, jahlim chiqdi!');else if(head)react('xursand','Voy, yoqimli!');else{const now=Date.now();hits=hits.filter(x=>now-x<8000).concat(now);if(hits.length>2){hits=[];react('yiqil','Voy, yiqildim!')}else react(sitting?'pulled':'hafa','Hoy, turtmang!')}};
+</script><script>let want='olma';
+function grip(o,s){const a=B[s+'_Hand'].getWorldPosition(V()),b=B[s+'_Mid1'];if(b)a.lerp(b.getWorldPosition(V()),.85);o.position.copy(a.add(V(s==='R'?.025:-.025,0,.025).applyQuaternion(who.quaternion)));for(const f of['Index','Mid','Ring','Pinky'])for(let j=1;j<4;j++)pose(s+'_'+f+j,rq(AZ,(s==='L'?-1:1)*.55))}
+function food_(k){const g=new T.Group,m=(geo,c,x=0,y=0,z=0)=>{const o=new T.Mesh(geo,new T.MeshStandardMaterial({color:new T.Color(c).convertSRGBToLinear(),roughness:.5}));o.position.set(x,y,z);o.castShadow=true;g.add(o);return o},Cy=(a,b,h,n=20,s=0,l=6.29)=>new T.CylinderGeometry(a,b,h,n,1,false,s,l),Sp=r=>new T.SphereGeometry(r,16,12);
+({olma(){m(Sp(.045),'#d62828');m(Cy(.004,.004,.03),'#5a3a1a',0,.052)},
+banan(){m(new T.TorusGeometry(.07,.017,10,20,1.9),'#ffd60a',0,-.05).rotation.z=.6},
+burger(){m(Cy(.05,.05,.018),'#d99a4e',0,-.022);m(Cy(.055,.055,.016),'#5b2c17',0,-.005);m(Cy(.06,.06,.006),'#5cab3a',0,.006);m(new T.SphereGeometry(.052,20,10,0,6.29,0,1.57),'#d99a4e',0,.009)},
+pitsa(){m(Cy(.11,.11,.014,10,0,.9),'#f2b134',-.03,0,-.055);for(const[x,z]of[[0,0],[.02,-.025],[-.012,-.022]])m(Cy(.012,.012,.006),'#b5271d',x,.01,z)},
+tort(){m(Cy(.08,.08,.045,12,0,1.1),'#7a3b2e',-.02,0,-.045);m(Cy(.08,.08,.012,12,0,1.1),'#fff0f3',-.02,.028,-.045);m(Sp(.012),'#d00000',0,.045)},
+sendvich(){[['#f1d9a7',-.016,.014],['#5cab3a',-.004,.008],['#e5533d',.006,.01],['#f1d9a7',.018,.014]].forEach(([c,y,h])=>m(Cy(.065,.065,h,3),c,0,y))},
+muzqaymoq(){m(Cy(.03,.003,.09),'#c98f4a',0,-.03);m(Sp(.033),'#ff8fb1',0,.028);m(Sp(.026),'#fff1c1',0,.064)},
+tarvuz(){m(Cy(.075,.075,.025,20,-1.57,3.14),'#e63946').rotation.x=1.57;m(new T.TorusGeometry(.075,.012,8,20,3.14),'#2d6a4f').rotation.z=3.14;for(const x of[-.03,0,.03])m(Sp(.006),'#111',x,-.035,.014)}})[k]();return g}
+const plate=()=>{const g=food_(want);g.position.set(-7.3,.83,-.42);S.add(g);return g};
+const KINDS=['olma','banan','burger','pitsa','tort','sendvich','muzqaymoq','tarvuz'];
+F.children.filter(o=>o.geometry&&(o.geometry.type==='SphereGeometry'||[.16,.14].includes(o.geometry.parameters.height))).forEach(o=>o.visible=false);
+KINDS.forEach((k,i)=>{const g=food_(k);g.position.set(-.36+(i%4)*.24,i<4?.66:1.68,.1);F.add(g)});
+door.children[0].material.color.set('#7fa9c4').convertSRGBToLinear();
+const bedG=new T.Group;bedG.position.set(9,0,-1.3);S.add(bedG);S.children.filter(o=>o.isMesh&&Math.abs(o.position.x-9)<.7&&o.position.z<-.4&&o.position.z>-2.5&&o.position.y<1.2).forEach(o=>bedG.attach(o));bedG.rotation.y=Math.PI/2;
+const blanket=rb(1.25,.3,.85,'#d96c8a',9.55,.74,-1.2,.14,.95);blanket.visible=false;rb(.94,.68,.03,'#e9ecef',-7.3,.4,-.05,.01);
+const SP={oshxona:{stand:[-8.05,-.9],edge:[-7.3,-.82],back:[-7.3,-.9],yaw:0,hip:.6},hammom:{stand:[-3,-.6],edge:[-3,-1],back:[-3,-1.12],yaw:1.2,hip:.58},oyin:{stand:[1.6,-.2],edge:[1.6,-.62],back:[1.6,-.86],yaw:1.2,hip:.56},yotoq:{stand:[10.5,-1.15],edge:[10.1,-1.2],back:[9.8,-1.2],yaw:1.57,hip:.7}};
+const sit2=async(n,lie)=>{const s=lie?{...SP.yotoq,lie}:SP[near()];if(await go_([[s.stand[0],.9],s.stand]))act={n,t:0,dur:1e9,s,hip:1}};
+const lerp=(a,b,k)=>a+(b-a)*k;
+const a2=anim;anim=function(dt,t){
+if(act&&act.s){const s=act.s,k=Math.min(1,act.t/1.1),b=T.MathUtils.clamp(act.t-1.3,0,1);act.hip=lerp(mc.hip,s.hip,k);for(const i of[0,1])who.position[i?'z':'x']=lerp(lerp(s.stand[i],s.edge[i],k),s.back[i],b);fy=s.yaw;
+if(s.lie&&act.t>2.8){const y=-Math.PI/2-MXT[s.lie].h;act={n:s.lie,t:0,dur:1e9,hip:.72,blend:2.2,last:s.lie==='lie',from:s.back,y0:s.yaw,y1:s.yaw+Math.atan2(Math.sin(y-s.yaw),Math.cos(y-s.yaw))}}}
+if(act&&act.from){const k=Math.min(1,act.t/1.6);who.position.x=lerp(act.from[0],9.15,k);who.position.z=lerp(act.from[1],-1.2,k);fy=lerp(act.y0,act.y1,k)}
+a2(dt,t);
+if(act&&act.n.startsWith('sit')){const k=Math.min(1,act.t/1.1);for(const[n,d]of[['L',1],['R',-1]]){pose(n+'_Thigh',rq(AX,-1.52*k).multiply(rq(AZ,-d*.03)));pose(n+'_Calf',rq(AX,1.52*k))}}
+blanket.visible=!!act&&!!act.from&&act.t>1.2};
+const r2=reset;reset=function(){const p=act&&(act.s?act.s.stand:act.from?SP.yotoq.stand:null);const v=r2();if(p)who.position.set(p[0],0,p[1]);return v};
+const eatK=k=>()=>{want=k;eat(false)};
+Object.assign(acts,{otir:()=>sit2('sitrub'),sitgap:()=>sit2('sittalk'),yot:()=>sit2('sitrub','lie'),uxlash:()=>sit2('sitrub','sleep'),ovqat:()=>eatK(KINDS[Math.random()*8|0])()});
+for(const k of KINDS){acts[k]=eatK(k);CMD.unshift([new RegExp(k),k,'Mayli, '+k+' yeyman.'])}
+let last=performance.now(),next=0,tired=0;
+const tk=talk;talk=function(a,b){last=performance.now();return tk(a,b)};
+R.domElement.addEventListener('pointerup',()=>last=performance.now());
+const SAY={ovqat:'Qornim ochdi, biror narsa yeyman.',ichish:'Chanqab ketdim.',dush:'Yuvinib olay.',uxlash:'Biroz uxlayman.',otir:'Biroz o‘tiraman.'};
+setInterval(()=>{const now=performance.now();if(!mc||$('go')||document.hidden||now-last<20000||now<next)return;tired+=7;const L=['yur','yur','kel','otir','sitgap','esna','diqqat','salom','oyin','oshxona','yotoq','hammom','zavq'];
+let a=L[Math.random()*L.length|0];if(stat['🍎']<35)a='ovqat';else if(stat['💧']<35)a='ichish';else if(stat['🛁']<30)a='dush';else if(tired>100){a='uxlash';tired=0}
+acts[a]();next=now+(a==='uxlash'?50000:a==='ovqat'||a==='ichish'?32000:14000+Math.random()*12000);if(SAY[a]&&Math.random()<.5)say(SAY[a])},3000);
 </script></body></html>
