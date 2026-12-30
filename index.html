@@ -309,4 +309,139 @@ R.domElement.addEventListener('pointerup',e=>{if(!dn||!mc||Math.hypot(e.clientX-
 const scr=y=>{const v=who.position.clone();v.y=y;v.project(C);return[(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]},a=scr(0),b=scr(1.75);
 if(Math.abs(e.clientX-a[0])<(a[1]-b[1])*.22&&e.clientY>b[1]-20&&e.clientY<a[1]+10)return;
 ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},C);const p=ray.ray.intersectPlane(floor,V());if(p)free(p.x,p.z)});
-</script></body></html>
+
+// Greys autonomous life loop: occasional independent choices while the player is quiet.
+let greysAutoOn=false,greysAutoBusy=false,greysAutoNext=0;
+const greysAutoMemory=[];
+const greysStartHandler=$('start').onclick;
+$('start').onclick=()=>{greysStartHandler();greysAutoOn=true;greysAutoNext=performance.now()+10000};
+async function greysAutonomousThink(){
+ if(!greysAutoOn||greysAutoBusy||!mc||document.hidden||$('go').isConnected)return;
+ const now=performance.now();if(now<greysAutoNext||lip||task||path.length||(act&&act.dur>3))return;
+ greysAutoBusy=true;
+ try{
+  const prompt=`Sen Greys ismli virtual personajsan. O'yin ichidagi rolingda mustaqil xarakter, qiziqish va xotiraga egasan. Hech qanday majburiy vazifang yo'q, buyruq kutib o'tirma. O'yinchi jim bo'lsa ham ba'zan o'zing suhbat boshlagin; ba'zan esa indamay sayr qil, o'tir, dam ol yoki atrofni kuzat. Har safar gapirish shart emas. Tabiiy va qiziquvchan bo'l. Hozirgi holat: x=${who.position.x.toFixed(1)}, z=${who.position.z.toFixed(1)}, kayfiyat=${mood}, ovqat=${stat['🍎']}, suv=${stat['💧']}. O'z oldingi fikrlaring: ${greysAutoMemory.slice(-5).join(' | ')}. Faqat JSON: {"speak":true yoki false,"text":"qisqa tabiiy o'zbekcha gap yoki bo'sh","action":"sayr|yur|otir|sitgap|oshxona|hammom|yotoq|ovqat|ichish|esna|diqqat|salom|xursand|tur|yoq","thought":"qisqa ichki fikr","mood":"tinch|xursand|xafa|hayron"}. Buyruq berilmagan, o'zing tanla.`;
+  const a=await sample.json(prompt);
+  if(a&&a.thought)greysAutoMemory.push(String(a.thought).slice(0,180));
+  if(a&&a.mood&&['tinch','xursand','xafa','hayron'].includes(a.mood))mood=a.mood;
+  if(a&&a.action&&acts[a.action])acts[a.action]();
+  if(a&&a.speak&&a.text){say(String(a.text).slice(0,240));greysAutoMemory.push('Greys: '+String(a.text).slice(0,160));}
+ }catch(e){}
+ finally{greysAutoBusy=false;greysAutoNext=performance.now()+25000+Math.random()*25000;}
+}
+setInterval(greysAutonomousThink,4000);
+</script>
+<script>
+/* Greys embodied autonomy layer v2.
+   Procedural joint motion and cautious small-object exploration are layered over
+   the existing rig; authored activities retain priority. */
+(()=>{
+  if(window.__greysEmbodiedV2)return; window.__greysEmbodiedV2=true;
+  const G={enabled:true,mode:'kuzatyapti',hold:null,holdUntil:0,nextScan:0,nextGesture:0,look:null,lookUntil:0,breath:0,seed:0};
+  const rand=()=>{G.seed=(G.seed*1664525+1013904223)>>>0;return G.seed/4294967296};
+  const usable=()=>typeof mc!=='undefined'&&mc&&typeof B!=='undefined'&&B.Head&&typeof who!=='undefined'&&typeof S!=='undefined';
+  const worldPos=o=>o.getWorldPosition(V());
+  const smallProps=()=>{
+    const out=[]; if(!usable())return out;
+    S.updateMatrixWorld(true);
+    S.traverse(o=>{
+      if(!o.isMesh||!o.visible||o.isSkinnedMesh||o.userData.greysIgnore||o===held)return;
+      if(o.parent&&o.parent.isBone)return;
+      const g=o.geometry;if(!g)return;
+      if(!g.boundingSphere)g.computeBoundingSphere();
+      const r=g.boundingSphere.radius;
+      const sc=o.getWorldScale(V()); const size=r*Math.max(sc.x,sc.y,sc.z);
+      if(size<.025||size>.19)return;
+      const q=worldPos(o),d=q.distanceTo(who.position);
+      if(d<.42||d>1.12||q.y<.16||q.y>1.45)return;
+      // Ignore room-scale surfaces and objects above or behind the character.
+      if(Math.abs(q.x-who.position.x)>1.05||q.z<who.position.z-1.15||q.z>who.position.z+.85)return;
+      out.push({o,p:q,d,size});
+    });
+    return out.sort((a,b)=>a.d-b.d);
+  };
+  const handTarget=(side)=>B[side+'_Hand']&&B[side+'_Hand'].getWorldPosition(V());
+  const release=()=>{
+    if(!G.hold)return;
+    const o=G.hold; G.hold=null;
+    try{S.attach(o);o.userData.greysHeld=false;}catch(e){}
+  };
+  const approachAndTouch=async item=>{
+    if(!usable()||!item||!item.o||act||path.length||sleeping||eating)return;
+    const o=item.o,side=rand()<.5?'L':'R';
+    G.mode='qiziqib ko‘ryapti'; G.look=o;
+    const p=o.getWorldPosition(V());
+    // A small reach is preferred; walk only if the object is safely nearby.
+    if(item.d>.82){const tx=T.MathUtils.clamp(p.x,-10.2,10.2),tz=T.MathUtils.clamp(p.z,.25,1.7);const j=reset();await walk(tx,tz);if(j!==job)return;}
+    if(!usable()||act||path.length||!o.parent)return;
+    who.updateMatrixWorld(true);S.updateMatrixWorld(true);
+    const target=o.getWorldPosition(V());target.y+=.015;
+    reach(side,target);who.updateMatrixWorld(true);
+    // Pick up only small loose props; never detach structural room geometry.
+    if(item.size<.13 && o.parent===S){
+      try{B[side+'_Hand'].attach(o);G.hold=o;o.userData.greysHeld=true;G.holdUntil=performance.now()+1200+rand()*900;}
+      catch(e){G.hold=null;}
+    }
+    G.nextGesture=performance.now()+2200;
+  };
+  const baseAnim=anim;
+  anim=function(dt,t){
+    baseAnim(dt,t);
+    if(!usable()||!G.enabled)return;
+    const now=performance.now(),busy=!!act||path.length>0||sleeping||eating>0||!!task;
+    if(G.hold){
+      if(now>G.holdUntil||busy)release();
+      else {const side=G.hold.parent&&G.hold.parent.name&&G.hold.parent.name.startsWith('L_')?'L':'R';grip(G.hold,side);}
+    }
+    if(busy){G.mode=sleeping?'dam olyapti':path.length?'yuryapti':'mashg‘ul';return;}
+    // Whole-body micro motion: breathing, balance, head/neck attention and relaxed hands.
+    G.breath+=dt;
+    const b=Math.sin(G.breath*1.05), sway=Math.sin(G.breath*.63), micro=Math.sin(G.breath*1.9);
+    pose('Spine01',rq(AX,.012*b).multiply(rq(AZ,.012*sway)));
+    pose('Spine02',rq(AX,.008*b).multiply(rq(AZ,-.008*sway)));
+    pose('Hip',rq(AZ,.006*sway));
+    if(G.look&&G.look.visible){
+      const lp=G.look.getWorldPosition(V()),hp=B.Head.getWorldPosition(V()),dir=lp.sub(hp);
+      const yaw=T.MathUtils.clamp(Math.atan2(dir.x,Math.max(.001,dir.z)),-.65,.65);
+      const pitch=T.MathUtils.clamp(-Math.atan2(dir.y,Math.max(.001,Math.hypot(dir.x,dir.z))),-.28,.28);
+      pose('NeckTwist01',rq(AY,yaw*.45).multiply(rq(AX,pitch*.4)));
+      pose('Head',rq(AY,yaw*.55).multiply(rq(AX,pitch*.6)));
+      if(now>G.lookUntil)G.look=null;
+    }else{
+      pose('NeckTwist01',rq(AY,Math.sin(G.breath*.31)*.055).multiply(rq(AX,Math.sin(G.breath*.47)*.025)));
+      pose('Head',rq(AY,Math.sin(G.breath*.38)*.075).multiply(rq(AX,Math.sin(G.breath*.52)*.035)));
+    }
+    // Small non-symmetric arm and wrist adjustments prevent a frozen mannequin pose.
+    pose('L_Clavicle',rq(AX,.018*b)); pose('R_Clavicle',rq(AX,.018*b));
+    pose('L_Upperarm',rq(AX,.025*micro).multiply(rq(AZ,.018*sway)));
+    pose('R_Upperarm',rq(AX,-.022*micro).multiply(rq(AZ,-.018*sway)));
+    pose('L_Forearm',rq(AX,-.025+Math.max(0,micro)*.018));
+    pose('R_Forearm',rq(AX,-.025+Math.max(0,-micro)*.018));
+    G.mode=G.look?'kuzatyapti':'atrofni o‘rganyapti';
+  };
+  const brainTick=async()=>{
+    if(!G.enabled||!usable()||document.hidden||$('go')&&$('go').isConnected)return;
+    const now=performance.now();
+    if(act||path.length||sleeping||eating||task||lip||now<G.nextScan)return;
+    G.nextScan=now+4200+rand()*2600;
+    const candidates=smallProps();
+    if(candidates.length&&now>G.nextGesture&&rand()<.34){
+      const pick=candidates[Math.floor(rand()*Math.min(3,candidates.length))];
+      G.look=pick.o;G.lookUntil=now+1800;
+      await approachAndTouch(pick);
+    }else if(rand()<.22){
+      // A brief independent glance/gesture, with no task assigned by the player.
+      G.look=null;G.mode='atrofni kuzatyapti';
+      const side=rand()<.5?'L':'R';
+      const shoulder=B[side+'_Upperarm'];
+      if(shoulder){pose(side+'_Upperarm',rq(AX,-.16).multiply(rq(AZ,side==='L'?.12:-.12)));pose(side+'_Forearm',rq(AX,-.22));}
+      G.nextGesture=now+3000;
+    }
+  };
+  setInterval(()=>{brainTick().catch(()=>{});},1200);
+  // Expose a tiny read-only status for debugging and future save/load integration.
+  window.greysEmbodied={get status(){return G.mode},get holding(){return !!G.hold},set enabled(v){G.enabled=!!v; if(!G.enabled)release();},get enabled(){return G.enabled;}};
+})();
+</script>
+
+</body></html>
