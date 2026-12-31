@@ -391,4 +391,120 @@ ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},C);co
   });
 })();
 
+
+/* Greys v5: self-directed routine, spontaneous speech and object curiosity. */
+(() => {
+  if (window.__greysV5Installed) return;
+  window.__greysV5Installed = true;
+
+  let lastPlayerTouch = performance.now();
+  let nextLifeMoment = performance.now() + 18000;
+  let thinking = false;
+  let lifeBusy = false;
+  let lifeMemory = [];
+  let lifeCount = 0;
+  const random = (a,b) => a + Math.random()*(b-a);
+  const playerIsQuiet = () => performance.now()-lastPlayerTouch > 18000;
+
+  ["pointerdown","keydown","touchstart"].forEach(type =>
+    document.addEventListener(type, () => {
+      lastPlayerTouch = performance.now();
+    }, {passive:true})
+  );
+
+  const safeActions = ["yur","kel","oshxona","hammom","oyin","yotoq","xursand","sakra"];
+  const safeFallback = () => {
+    const choices = ["yur","yur","kel","oshxona","hammom","oyin","xursand","sakra"];
+    return choices[Math.floor(Math.random()*choices.length)];
+  };
+
+  async function makeLifeDecision() {
+    if (thinking || lifeBusy || !mc || $("go") || document.hidden ||
+        !playerIsQuiet() || act || path.length || sleeping ||
+        performance.now() < nextLifeMoment) return;
+
+    thinking = true;
+    const myMoment = lastPlayerTouch;
+    let decision = { action: safeFallback(), speech: "", mood: "tinch" };
+
+    try {
+      if (sample && (LS.gemini || LS.claude)) {
+        const prompt =
+`Sen Greys ismli virtual insonsan. Sen o'yin ichidagi 3D uyda yashaysan.
+Senga hech kim vazifa bermagan. O'zing nimaga qiziqishingni tanla.
+Atrofingdagi uy va xonalarni o'rgan, sayr qil, dam ol, o'yin o'yna,
+ba'zan do'stingga o'z fikringni ayt. Har safar bir xil ishni tanlama.
+Do'sting hozir jim. Uni majburlama va ketma-ket gap bilan bezovta qilma.
+Tabiiy, qisqa o'zbekcha gapir; ba'zan umuman gapirmay, faqat harakat qil.
+Ruxsat etilgan harakatlar: ${safeActions.join(", ")}.
+Hozirgi holat: ochlik ${stat["🍎"]}, chanqoqlik ${stat["💧"]},
+tozalik ${stat["🛁"]}, kayfiyat ${stat["🎮"]}.
+Oxirgi o'z xotiralaring: ${lifeMemory.slice(-5).join(" | ") || "yangi kun"}.
+Faqat JSON qaytar: {"action":"ruxsat etilgan harakat","speech":"0-1 qisqa gap yoki bo'sh","mood":"tinch|xursand|hayron|xafa"}`;
+        const r = await sample.json(prompt);
+        if (r && safeActions.includes(r.action)) {
+          decision = {
+            action: r.action,
+            speech: String(r.speech || "").slice(0,180),
+            mood: ["tinch","xursand","hayron","xafa"].includes(r.mood) ? r.mood : "tinch"
+          };
+        }
+      }
+    } catch (err) {
+      console.warn("Greys life decision fallback:", err);
+    } finally {
+      thinking = false;
+    }
+
+    // If the player returned while the model was thinking, do not act or speak.
+    if (myMoment !== lastPlayerTouch || !playerIsQuiet() || act || path.length) {
+      nextLifeMoment = performance.now()+7000;
+      return;
+    }
+
+    lifeBusy = true;
+    try {
+      mood = decision.mood;
+      const action = acts[decision.action];
+      if (typeof action === "function") await action();
+      if (decision.speech && myMoment === lastPlayerTouch && playerIsQuiet()) {
+        lifeMemory.push(decision.speech);
+        if (lifeMemory.length > 12) lifeMemory.shift();
+        hist.push("Greys (o'zi): "+decision.speech);
+        await say(decision.speech, false, true);
+      }
+      lifeCount++;
+    } catch (err) {
+      console.warn("Greys life action:", err);
+    } finally {
+      lifeBusy = false;
+      nextLifeMoment = performance.now()+random(24000,42000);
+    }
+  }
+
+  // Small non-repeating idle gestures, only while the character is genuinely idle.
+  let gestureClock = 0;
+  const oldAnim = anim;
+  anim = function(dt,t) {
+    oldAnim(dt,t);
+    if (!mc || $("go") || act || path.length || sleeping || lifeBusy) return;
+    gestureClock += dt;
+    if (gestureClock > random(5,9)) {
+      gestureClock = 0;
+      const side = Math.random()<.5 ? -1 : 1;
+      pose("Head", rq(AY, side*random(.09,.22)).multiply(rq(AZ,random(-.04,.04))));
+      pose("Spine01", rq(AZ, random(-.018,.018)));
+    }
+  };
+
+  setInterval(makeLifeDecision, 900);
+  window.greysLifeStatus = () => ({
+    active: !!mc && !$("go"),
+    thinking, busy: lifeBusy,
+    decisions: lifeCount,
+    quietSeconds: Math.floor((performance.now()-lastPlayerTouch)/1000),
+    nextDecisionSeconds: Math.max(0,Math.ceil((nextLifeMoment-performance.now())/1000))
+  });
+})();
+
 </script></body></html>
