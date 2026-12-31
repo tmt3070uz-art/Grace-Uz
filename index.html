@@ -507,4 +507,79 @@ Faqat JSON qaytar: {"action":"ruxsat etilgan harakat","speech":"0-1 qisqa gap yo
   });
 })();
 
+
+/* Greys v6: 3D scene observation and curious interaction. */
+(() => {
+  if (window.__greysV6Installed) return;
+  window.__greysV6Installed = true;
+  let lastUser = performance.now(), lastScan = 0, seen = [], visits = 0;
+  ["pointerdown","keydown","touchstart"].forEach(k =>
+    document.addEventListener(k,()=>lastUser=performance.now(),{passive:true}));
+
+  function observe() {
+    const list=[];
+    S.traverse(o=>{
+      if(!o || !o.isMesh || !o.visible || !o.geometry) return;
+      const p=o.getWorldPosition(V());
+      if(!Number.isFinite(p.x+p.y+p.z) || p.y<.22 || p.y>2.2) return;
+      const d=Math.hypot(p.x-who.position.x,p.z-who.position.z);
+      if(d<5) list.push({object:o,position:p.clone(),distance:d});
+    });
+    seen=list.sort((a,b)=>a.distance-b.distance).slice(0,24);
+    lastScan=performance.now();
+    return seen;
+  }
+
+  async function curiousLook() {
+    if(!mc || $("go") || document.hidden || act || path.length || task || sleeping) return;
+    const token=job;
+    observe();
+    // The kitchen display is a real group already present in the scene.
+    const item=F.children.find(o=>o.visible && o.isGroup);
+    let target=item ? item.getWorldPosition(V()) : null;
+    if(!target) {
+      const candidates=seen.filter(x=>x.distance>.6 && x.distance<3.5);
+      if(candidates.length) target=candidates[0].position.clone();
+    }
+    if(!target) return;
+    const dx=target.x-who.position.x, dz=target.z-who.position.z;
+    const dist=Math.hypot(dx,dz)||1;
+    const sx=T.MathUtils.clamp(target.x-dx/dist*.9,-10.2,10.2);
+    const sz=T.MathUtils.clamp(target.z-dz/dist*.9,-1.4,2.0);
+    if(Math.hypot(sx-who.position.x,sz-who.position.z)>.8) {
+      await walk(sx,sz);
+      if(token!==job) return;
+    }
+    fy=Math.atan2(dx,dz);
+    task={t:0,f:t=>{
+      const shoulder=B.R_Upperarm.getWorldPosition(V());
+      const handTarget=V(target.x,Math.max(.55,Math.min(1.35,target.y)),target.z);
+      const k=Math.min(1,t/1.15);
+      reach("R",shoulder.clone().lerp(handTarget,k));
+      pose("Head",rq(AY,Math.sin(t*1.2)*.05).multiply(rq(AZ,-.07)));
+    }};
+    await wait(2.6);
+    if(token!==job) return;
+    task=null; visits++;
+    if(Math.random()<.4) say("Qiziq, buni yaqindan ko‘rib olay.",false,true);
+    await wait(.35);
+  }
+
+  acts.kuzat=curiousLook;
+  acts.qiziq=curiousLook;
+  CMD.unshift([/atrofga qara|kuzat|qiziq/,"kuzat","Atrofni kuzataman."]);
+  setInterval(()=>{
+    if(mc && !$("go") && !document.hidden && performance.now()-lastScan>7000) observe();
+  },7000);
+  // Independent autonomous curiosity loop; never interrupts player interaction.
+  setInterval(()=>{
+    if(!mc || $("go") || document.hidden || act || path.length || task || sleeping) return;
+    if(performance.now()-lastUser>26000 && performance.now()-lastScan>14000 && Math.random()<.035)
+      curiousLook().catch(e=>console.warn("Greys observation",e));
+  },2200);
+  const oldStatus=window.greysLifeStatus;
+  window.greysLifeStatus=()=>({...oldStatus(), observedObjects:seen.length,
+    curiosityVisits:visits, lastScanSecondsAgo:lastScan?Math.floor((performance.now()-lastScan)/1000):null});
+})();
+
 </script></body></html>
