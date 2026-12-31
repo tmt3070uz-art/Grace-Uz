@@ -297,7 +297,7 @@ let last=performance.now(),next=0,tired=0;
 const tk=talk;talk=function(a,b){last=performance.now();return tk(a,b)};
 R.domElement.addEventListener('pointerup',()=>last=performance.now());
 const SAY={ovqat:'Qornim ochdi, biror narsa yeyman.',ichish:'Chanqab ketdim.',dush:'Yuvinib olay.',uxlash:'Biroz uxlayman.',otir:'Biroz o‘tiraman.'};
-setInterval(()=>{const now=performance.now();if(!mc||$('go')||document.hidden||now-last<20000||now<next)return;tired+=7;const L=['yur','yur','kel','otir','sitgap','esna','diqqat','salom','oyin','oshxona','yotoq','hammom','zavq'];
+setInterval(()=>{const now=performance.now();if(!mc||$('go')||document.hidden||now-last<999999999||now<next)return;tired+=7;const L=['yur','yur','kel','otir','sitgap','esna','diqqat','salom','oyin','oshxona','yotoq','hammom','zavq'];
 let a=L[Math.random()*L.length|0];if(stat['🍎']<35)a='ovqat';else if(stat['💧']<35)a='ichish';else if(stat['🛁']<30)a='dush';else if(tired>100){a='uxlash';tired=0}
 acts[a]();next=now+(a==='uxlash'?50000:a==='ovqat'||a==='ichish'?32000:14000+Math.random()*12000);if(SAY[a]&&Math.random()<.5)say(SAY[a])},3000);
 
@@ -309,106 +309,86 @@ R.domElement.addEventListener('pointerup',e=>{if(!dn||!mc||Math.hypot(e.clientX-
 const scr=y=>{const v=who.position.clone();v.y=y;v.project(C);return[(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]},a=scr(0),b=scr(1.75);
 if(Math.abs(e.clientX-a[0])<(a[1]-b[1])*.22&&e.clientY>b[1]-20&&e.clientY<a[1]+10)return;
 ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},C);const p=ray.ray.intersectPlane(floor,V());if(p)free(p.x,p.z)});
-</script>
-<script>
-/* Greys: autonomous roaming patch — integrated after the original game scripts. */
+
+/* Greys v4: autonomy controller shares the game's actual JavaScript scope. */
 (() => {
-  if (window.__greysAutonomyFixed) return;
-  window.__greysAutonomyFixed = true;
+  if (window.__greysV4Installed) return;
+  window.__greysV4Installed = true;
 
-  let gameStarted = false;
-  let lastPlayerAction = performance.now();
-  let nextDecision = 0;
-  let roaming = false;
-  let token = 0;
-  let idleClock = 0;
+  let nextChoice = performance.now() + 6500;
+  let lastPlayerInput = performance.now();
+  let wandering = false;
+  let actionToken = 0;
+  let idleTime = 0;
 
-  const $id = id => document.getElementById(id);
-  const rand = (a,b) => a + Math.random() * (b-a);
-  const isBusy = () => !!act || !!(path && path.length) || !!sleeping ||
-    !!eating || !!task || !!lip;
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const recentlyActive = () => performance.now() - lastPlayerInput < 11000;
 
-  // Track player commands, while allowing autonomous actions to use the original reset.
-  const originalReset = reset;
-  reset = function(...args) {
-    lastPlayerAction = performance.now();
-    token++;
-    roaming = false;
-    return originalReset.apply(this,args);
+  document.addEventListener("pointerdown", () => {
+    lastPlayerInput = performance.now();
+    actionToken++;
+  }, { passive: true });
+  document.addEventListener("keydown", () => {
+    lastPlayerInput = performance.now();
+    actionToken++;
+  }, { passive: true });
+
+  const originalTalk = talk;
+  talk = function(...args) {
+    lastPlayerInput = performance.now();
+    actionToken++;
+    return originalTalk.apply(this, args);
   };
 
-  const destinations = () => {
-    const x = who.position.x, z = who.position.z;
-    const pts = [
-      [rand(-9.8, 10.8), rand(.25,1.75)],
-      [rand(-9.8, 10.8), rand(.25,1.75)],
-      [rand(-9.8, 10.8), rand(.25,1.75)]
-    ];
-    // Avoid choosing a destination almost on top of Greys.
-    return pts.find(([a,b]) => Math.hypot(a-x,b-z) > 2.2) || [rand(-9.8,10.8),rand(.25,1.75)];
-  };
+  function canChoose() {
+    return !!mc && !$("go") && !document.hidden &&
+      !wandering && !act && !path.length && !sleeping && !task &&
+      performance.now() >= nextChoice && !recentlyActive();
+  }
 
-  async function chooseAndWalk() {
-    if (!gameStarted || roaming || document.hidden || isBusy() ||
-        performance.now()-lastPlayerAction < 9000 ||
-        performance.now() < nextDecision || !mc) return;
-
-    roaming = true;
-    const myToken = ++token;
+  async function chooseLifeAction() {
+    if (!canChoose()) return;
+    const myToken = actionToken;
+    wandering = true;
     try {
-      // Clear only stale idle state; player input can cancel this by changing token/job.
-      originalReset();
-      const [x,z] = destinations();
-      const myJob = job;
-      walk(x,z);
-      // Poll the shared path instead of awaiting walk(): reset() cancels a path
-      // but the original walk promise does not resolve on cancellation.
-      while (myToken === token && myJob === job && path.length && !document.hidden) {
-        await new Promise(r => setTimeout(r,100));
-      }
-      if (myToken !== token || myJob !== job) return;
-      // Pause at the destination as a person would, then make another choice later.
-      await wait(rand(2.5,5.5));
-    } catch (e) {
-      console.warn("Greys autonomous walk:", e);
+      const choices = [
+        () => acts.yur(),
+        () => acts.kel(),
+        () => acts.diqqat(),
+        () => acts.chap(),
+        () => acts.ong()
+      ].filter(fn => typeof fn === "function");
+
+      await choices[Math.floor(Math.random() * choices.length)]();
+      if (myToken === actionToken) await wait(rand(1.5, 3.5));
+    } catch (err) {
+      console.warn("Greys autonomous decision:", err);
     } finally {
-      if (myToken === token) {
-        roaming = false;
-        nextDecision = performance.now() + rand(1800,4200);
-      }
+      wandering = false;
+      nextChoice = performance.now() + rand(7000, 13000);
     }
   }
 
-  // Natural idle attention. The existing rig/idle animation remains responsible
-  // for the base pose; these are small additive-looking head/torso adjustments.
   const originalAnim = anim;
-  anim = function(dt,t) {
-    originalAnim(dt,t);
-    if (!gameStarted || !mc || isBusy() || !B.Head) return;
-    idleClock += dt;
-    const slow = Math.sin(idleClock*.43);
-    const small = Math.sin(idleClock*.81);
-    pose('Head', rq(AY, slow*.11).multiply(rq(AX, small*.035)));
-    pose('Spine01', rq(AX, Math.sin(idleClock*.7)*.012)
-      .multiply(rq(AZ, Math.sin(idleClock*.37)*.016)));
+  anim = function(dt, t) {
+    originalAnim(dt, t);
+    if (!mc || $("go") || act || path.length || sleeping || task) return;
+    idleTime += dt;
+    if (idleTime > 2.5 && Math.random() < dt * 0.12) {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      pose("Head", rq(AY, side * rand(0.08, 0.19))
+        .multiply(rq(AZ, rand(-0.035, 0.035))));
+      idleTime = 0;
+    }
   };
 
-  const startButton = $id('start');
-  if (startButton) startButton.addEventListener('click', () => {
-    gameStarted = true;
-    lastPlayerAction = performance.now();
-    nextDecision = performance.now()+3500;
+  setInterval(chooseLifeAction, 700);
+  window.greysAutonomyStatus = () => ({
+    ready: !!mc && !$("go"),
+    wandering,
+    busy: !!act || !!path.length || !!sleeping || !!task,
+    nextDecisionInSeconds: Math.max(0, (nextChoice - performance.now()) / 1000)
   });
-
-  // Expose status for testing in the browser console.
-  window.greysAutonomy = {
-    get started(){ return gameStarted; },
-    get roaming(){ return roaming; },
-    get status(){ return isBusy() ? "busy" : roaming ? "walking" : "idle"; }
-  };
-
-  setInterval(chooseAndWalk, 800);
 })();
-</script>
 
-</body></html>
+</script></body></html>
